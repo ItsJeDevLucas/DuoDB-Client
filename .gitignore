@@ -1,0 +1,7 @@
+/duodb
+/duodb.exe
+/dist/
+
+# built binaries and editor backups
+*.exe
+*.exe~
