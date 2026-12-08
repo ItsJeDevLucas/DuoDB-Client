@@ -46,3 +46,23 @@ func TestBadInput(t *testing.T) {
 		}
 	}
 }
+
+func TestSQLCommand(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		if r.URL.Path != "/v1/sql" || body["query"] != "SELECT id, name FROM users" {
+			t.Errorf("unexpected request %s %v", r.URL.Path, body)
+		}
+		w.Write([]byte(`{"results":[{"columns":[{"name":"id","type":"BIGINT"},{"name":"name","type":"VARCHAR"}],"rows":[[76561198012345678,"Ann"],[2,null]]}]}`))
+	}))
+	defer srv.Close()
+	var out bytes.Buffer
+	if err := runLine(client.New(srv.URL, ""), "sql SELECT id, name FROM users", &out); err != nil {
+		t.Fatal(err)
+	}
+	want := "id                 name\n-----------------  ----\n76561198012345678  Ann\n2                  NULL\n(2 rows)\n"
+	if out.String() != want {
+		t.Fatalf("got\n%s", out.String())
+	}
+}

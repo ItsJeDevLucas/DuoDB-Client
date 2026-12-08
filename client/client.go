@@ -4,6 +4,7 @@ package client
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -177,4 +178,40 @@ func (c *Client) KVList(bucket, prefix string) ([]string, error) {
 	}
 	err := c.do("GET", "/v1/kv/"+seg(bucket)+"?prefix="+url.QueryEscape(prefix), nil, &out)
 	return out.Keys, err
+}
+
+// SQLColumn is one column of a SQL result.
+type SQLColumn struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Table string `json:"table,omitempty"`
+}
+
+// SQLResult is the result of one SQL statement. Columns and Rows are set for
+// statements that return rows. Numbers in Rows are json.Number, so large
+// integers stay exact; binary data that is not text starts with "base64:".
+type SQLResult struct {
+	Columns  []SQLColumn `json:"columns"`
+	Rows     [][]any     `json:"rows"`
+	Affected uint64      `json:"affected"`
+	InsertID uint64      `json:"insert_id"`
+	Info     string      `json:"info"`
+}
+
+// SQL runs one or more SQL statements (separated by ;) with ? placeholders
+// filled from args, and returns one result per statement. It needs DuoDB
+// server v0.3.0 or newer.
+func (c *Client) SQL(query string, args ...any) ([]SQLResult, error) {
+	if args == nil {
+		args = []any{}
+	}
+	var out struct {
+		Results []SQLResult `json:"results"`
+	}
+	err := c.do("POST", "/v1/sql", map[string]any{"query": query, "args": args}, &out)
+	var e *Error
+	if errors.As(err, &e) && e.Status == http.StatusNotFound {
+		return nil, fmt.Errorf("this server has no SQL yet; update duodb-server to v0.3.0 or newer")
+	}
+	return out.Results, err
 }

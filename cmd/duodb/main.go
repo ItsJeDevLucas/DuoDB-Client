@@ -31,6 +31,7 @@ const help = `Commands:
   kv set  <bucket> <key> <value> [ttl=seconds]
   kv del  <bucket> <key>
   kv ls   <bucket> [prefix]
+  sql     <query>                             run SQL, e.g. sql SELECT * FROM users LIMIT 5
   ping                                        check the connection
   help, exit
 
@@ -249,6 +250,15 @@ func runLine(c *client.Client, line string, w io.Writer) error {
 		fmt.Fprintln(w, "deleted", id)
 	case "kv":
 		return runKV(c, rest, w)
+	case "sql":
+		if strings.TrimSpace(rest) == "" {
+			return errUsage
+		}
+		results, err := c.SQL(rest)
+		for _, r := range results {
+			printSQL(w, r)
+		}
+		return err
 	default:
 		return fmt.Errorf("unknown command %q; type \"help\"", cmd)
 	}
@@ -307,4 +317,67 @@ func runKV(c *client.Client, rest string, w io.Writer) error {
 		return errUsage
 	}
 	return nil
+}
+
+// printSQL prints a SQL result as an aligned text table.
+func printSQL(w io.Writer, r client.SQLResult) {
+	if r.Columns == nil {
+		msg := fmt.Sprintf("%d rows affected", r.Affected)
+		if r.Affected == 1 {
+			msg = "1 row affected"
+		}
+		if r.InsertID != 0 {
+			msg += fmt.Sprintf(", insert id %d", r.InsertID)
+		}
+		fmt.Fprintln(w, msg)
+		return
+	}
+	text := func(v any) string {
+		switch x := v.(type) {
+		case nil:
+			return "NULL"
+		case string:
+			return x
+		case json.Number:
+			return x.String()
+		}
+		b, _ := json.Marshal(v)
+		return string(b)
+	}
+	width := make([]int, len(r.Columns))
+	for i, c := range r.Columns {
+		width[i] = len(c.Name)
+	}
+	cells := make([][]string, len(r.Rows))
+	for i, row := range r.Rows {
+		cells[i] = make([]string, len(row))
+		for j, v := range row {
+			s := strings.ReplaceAll(text(v), "\n", " ")
+			if len([]rune(s)) > 60 {
+				s = string([]rune(s)[:59]) + "…"
+			}
+			cells[i][j] = s
+			if n := len([]rune(s)); j < len(width) && n > width[j] {
+				width[j] = n
+			}
+		}
+	}
+	line := func(vals []string) {
+		parts := make([]string, len(vals))
+		for i, v := range vals {
+			parts[i] = v + strings.Repeat(" ", width[i]-len([]rune(v)))
+		}
+		fmt.Fprintln(w, strings.TrimRight(strings.Join(parts, "  "), " "))
+	}
+	names := make([]string, len(r.Columns))
+	rules := make([]string, len(r.Columns))
+	for i, c := range r.Columns {
+		names[i], rules[i] = c.Name, strings.Repeat("-", width[i])
+	}
+	line(names)
+	line(rules)
+	for _, row := range cells {
+		line(row)
+	}
+	fmt.Fprintf(w, "(%d rows)\n", len(r.Rows))
 }
