@@ -10,7 +10,7 @@ import (
 	"runtime"
 )
 
-// openWindow opens the interface in the default browser and runs until Ctrl+C.
+// openWindow opens the interface in the default browser and runs until Ctrl+C
 func openWindow(title, url string) {
 	fmt.Printf("%s is running at %s\nPress Ctrl+C to quit.\n", title, url)
 	opener := "xdg-open"

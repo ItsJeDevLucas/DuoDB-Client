@@ -31,6 +31,9 @@ const help = `Commands:
   kv set  <bucket> <key> <value> [ttl=seconds]
   kv del  <bucket> <key>
   kv ls   <bucket> [prefix]
+  index ls   <coll>                           list indexes
+  index add  <coll> <field>[,field...] [unique] [name=x]
+  index drop <coll> <name>
   sql     <query>                             run SQL, e.g. sql SELECT * FROM users LIMIT 5
   ping                                        check the connection
   help, exit
@@ -250,6 +253,8 @@ func runLine(c *client.Client, line string, w io.Writer) error {
 		fmt.Fprintln(w, "deleted", id)
 	case "kv":
 		return runKV(c, rest, w)
+	case "index", "indexes":
+		return runIndex(c, rest, w)
 	case "sql":
 		if strings.TrimSpace(rest) == "" {
 			return errUsage
@@ -380,4 +385,70 @@ func printSQL(w io.Writer, r client.SQLResult) {
 		line(row)
 	}
 	fmt.Fprintf(w, "(%d rows)\n", len(r.Rows))
+}
+
+func runIndex(c *client.Client, rest string, w io.Writer) error {
+	sub, rest := nextWord(rest)
+	coll, rest := nextWord(rest)
+	if coll == "" {
+		return errUsage
+	}
+	switch strings.ToLower(sub) {
+	case "ls", "list":
+		list, err := c.Indexes(coll)
+		if err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			fmt.Fprintln(w, "no indexes")
+		}
+		for _, ix := range list {
+			kind := "index"
+			switch {
+			case ix.Source == "sql":
+				kind = "sql key"
+			case ix.Unique:
+				kind = "unique"
+			}
+			fmt.Fprintf(w, "%-24s %-8s %s\n", ix.Name, kind, strings.Join(ix.Fields, ", "))
+		}
+	case "add", "create":
+		fieldsArg, rest := nextWord(rest)
+		if fieldsArg == "" {
+			return errUsage
+		}
+		var fields []string
+		for _, f := range strings.Split(fieldsArg, ",") {
+			if f = strings.TrimSpace(f); f != "" {
+				fields = append(fields, f)
+			}
+		}
+		unique, name := false, ""
+		for _, opt := range strings.Fields(rest) {
+			switch {
+			case strings.EqualFold(opt, "unique"):
+				unique = true
+			case strings.HasPrefix(opt, "name="):
+				name = opt[len("name="):]
+			default:
+				return errUsage
+			}
+		}
+		if err := c.CreateIndex(coll, name, fields, unique); err != nil {
+			return err
+		}
+		fmt.Fprintln(w, "index created")
+	case "drop", "del", "rm":
+		name, _ := nextWord(rest)
+		if name == "" {
+			return errUsage
+		}
+		if err := c.DropIndex(coll, name); err != nil {
+			return err
+		}
+		fmt.Fprintln(w, "index dropped")
+	default:
+		return errUsage
+	}
+	return nil
 }

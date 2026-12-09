@@ -21,7 +21,7 @@ func openWindow(title, url string) {
 		},
 	})
 	if w == nil {
-		// No WebView2 runtime (rare on Windows 10/11): use the default browser.
+		// no WebView2 runtime (rare on Windows 10/11): use the default browser
 		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 		message("DuoDB", "Microsoft Edge WebView2 is not installed, so DuoDB opened in your browser instead.\n\nKeep this message open while you use DuoDB; click OK to quit.")
 		return

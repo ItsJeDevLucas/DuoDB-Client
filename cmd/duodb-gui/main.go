@@ -82,7 +82,7 @@ func saveSettings(s Settings) error {
 		return err
 	}
 	b, _ := json.MarshalIndent(s, "", "  ")
-	// Write to a temporary file first so a crash never leaves half a file.
+	// write to a temporary file first so a crash never leaves half a file
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
@@ -116,8 +116,8 @@ func (a *app) handler() http.Handler {
 }
 
 // guard only answers requests addressed to our own host name, which blocks
-// DNS-rebinding, and requires a custom header on API calls, which a web page
-// on another origin cannot send without a CORS preflight we never approve.
+// DNS-rebinding, and requires a custom header on API calls, which a web page on
+// another origin cannot send without a CORS preflight we never approve
 func (a *app) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != a.addr {
@@ -192,8 +192,8 @@ func (a *app) listProfiles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"profiles": out})
 }
 
-// saveProfile stores a named connection. Without a token it saves the
-// current connection's token when the host matches.
+// saveProfile stores a named connection. Without a token it saves the current
+// connection's token when the host matches
 func (a *app) saveProfile(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name  string  `json:"name"`
@@ -247,8 +247,8 @@ func (a *app) deleteProfile(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// connect checks the server and remembers the settings if it answers.
-// An omitted token keeps the saved one.
+// connect checks the server and remembers the settings if it answers. An omitted
+// token keeps the saved one
 func (a *app) connect(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Host    string  `json:"host"`
@@ -288,7 +288,7 @@ func (a *app) connect(w http.ResponseWriter, r *http.Request) {
 	c.HTTP.Timeout = 5 * time.Second
 	ver, err := c.Health()
 	if err == nil {
-		// Health needs no token, so also check one that does.
+		// health needs no token, so also check one that does
 		_, err = c.Collections()
 	}
 	if err != nil {

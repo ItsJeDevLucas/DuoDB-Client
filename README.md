@@ -33,11 +33,12 @@ On Windows it opens in its own window, using Microsoft Edge WebView2 (built into
 
 | Area | What you can do |
 |---|---|
-| **SQL** | Run SQL (MySQL syntax) with Ctrl+Enter, see each statement's rows or affected count, reuse recent queries. Needs server v0.3.0 or newer. |
+| **SQL** | Run SQL (MySQL syntax) with Ctrl+Enter, see each statement's rows or affected count, reuse recent queries. Needs server v0.3.1 or newer. |
 | **Overview** | Live counts of documents, collections and keys, storage size and uptime. One-click backup and restore (merge or replace). |
 | **Collections** | Filter (`{"job.grade": {"$gte": 2}}`), sort by column, page through results, table or JSON view, export or delete selected rows, import/export JSON, drop a collection. |
 | **Queries** | Recent filters are remembered per collection; save the ones you use often. |
 | **Schema** | Every field with its types, how often it is present and an example. Click a field to filter on it. |
+| **Indexes** | See the indexes of a collection, including the keys of SQL tables, and add or drop indexes on any field. Needs server v0.4.0 or newer. |
 | **Editor** | JSON editor with line numbers, live validation and formatting. Create, edit, duplicate and delete documents. |
 | **Key-Value** | Browse buckets and keys, edit values, see and set expiry. |
 | **Import** | Copy a MariaDB/MySQL, PostgreSQL or MongoDB database into DuoDB, with progress per table. |
@@ -76,6 +77,8 @@ ok
 duodb> find players {"job.grade": {"$gte": 2}} sort=-job.grade limit=10
 duodb> kv set sessions char1 online ttl=3600
 duodb> sql SELECT identifier, job FROM users WHERE job_grade > 2
+duodb> index add players job.name
+duodb> index ls players
 duodb> help
 ```
 
@@ -94,7 +97,8 @@ The host and token can also come from the `DUODB_HOST` and `DUODB_TOKEN` environ
 c := client.New("http://127.0.0.1:8090", "YOUR_TOKEN")
 id, _ := c.Insert("players", client.Document{"name": "Lucas"})
 docs, _ := c.Find("players", client.Document{"name": "Lucas"}, client.FindOptions{Limit: 10})
-res, _ := c.SQL("SELECT identifier FROM users WHERE job = ?", "police") // server v0.3.0+
+res, _ := c.SQL("SELECT identifier FROM users WHERE job = ?", "police") // server v0.3.1+
+c.CreateIndex("players", "", []string{"job.name"}, false)                // server v0.4.0+
 ```
 
 ## Development

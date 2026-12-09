@@ -149,6 +149,34 @@ func (c *Client) Find(coll string, filter Document, opts FindOptions) ([]Documen
 	return out.Docs, err
 }
 
+// Index is a secondary index on document fields.
+type Index struct {
+	Name   string   `json:"name"`
+	Fields []string `json:"fields"`
+	Unique bool     `json:"unique,omitempty"`
+	Source string   `json:"source,omitempty"` // "sql" for indexes of SQL table keys
+}
+
+// Indexes lists the indexes of a collection. It needs server v0.4.0 or newer.
+func (c *Client) Indexes(coll string) ([]Index, error) {
+	var out struct {
+		Indexes []Index `json:"indexes"`
+	}
+	err := c.do("GET", "/v1/collections/"+seg(coll)+"/indexes", nil, &out)
+	return out.Indexes, err
+}
+
+// CreateIndex adds an index on fields (dotted paths for nested fields). With
+// an empty name the fields joined by _ are used.
+func (c *Client) CreateIndex(coll, name string, fields []string, unique bool) error {
+	return c.do("POST", "/v1/collections/"+seg(coll)+"/indexes", Index{Name: name, Fields: fields, Unique: unique}, nil)
+}
+
+// DropIndex removes an index made with CreateIndex.
+func (c *Client) DropIndex(coll, name string) error {
+	return c.do("DELETE", "/v1/collections/"+seg(coll)+"/indexes/"+seg(name), nil, nil)
+}
+
 // KVGet reads a key. ok is false if the key does not exist.
 func (c *Client) KVGet(bucket, key string) (value string, ok bool, err error) {
 	var out struct {
@@ -200,7 +228,7 @@ type SQLResult struct {
 
 // SQL runs one or more SQL statements (separated by ;) with ? placeholders
 // filled from args, and returns one result per statement. It needs DuoDB
-// server v0.3.0 or newer.
+// server v0.3.1 or newer.
 func (c *Client) SQL(query string, args ...any) ([]SQLResult, error) {
 	if args == nil {
 		args = []any{}
@@ -211,7 +239,7 @@ func (c *Client) SQL(query string, args ...any) ([]SQLResult, error) {
 	err := c.do("POST", "/v1/sql", map[string]any{"query": query, "args": args}, &out)
 	var e *Error
 	if errors.As(err, &e) && e.Status == http.StatusNotFound {
-		return nil, fmt.Errorf("this server has no SQL yet; update duodb-server to v0.3.0 or newer")
+		return nil, fmt.Errorf("this server has no SQL yet; update duodb-server to v0.3.1 or newer")
 	}
 	return out.Results, err
 }

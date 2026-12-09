@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -64,5 +65,37 @@ func TestSQLCommand(t *testing.T) {
 	want := "id                 name\n-----------------  ----\n76561198012345678  Ann\n2                  NULL\n(2 rows)\n"
 	if out.String() != want {
 		t.Fatalf("got\n%s", out.String())
+	}
+}
+
+func TestIndexCommands(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		got = append(got, r.Method+" "+r.URL.Path+" "+fmt.Sprint(body))
+		if r.Method == "GET" {
+			w.Write([]byte(`{"indexes":[{"name":"citizenid","fields":["citizenid"],"unique":true},{"name":"key:owner","fields":["owner"],"source":"sql"}]}`))
+		}
+	}))
+	defer srv.Close()
+	c := client.New(srv.URL, "")
+	var out bytes.Buffer
+	for _, line := range []string{"index add players citizenid unique", "index add players job.name,job.grade name=job", "index ls players", "index drop players job"} {
+		if err := runLine(c, line, &out); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+	}
+	want := []string{
+		"POST /v1/collections/players/indexes map[fields:[citizenid] name: unique:true]",
+		"POST /v1/collections/players/indexes map[fields:[job.name job.grade] name:job]",
+		"GET /v1/collections/players/indexes map[]",
+		"DELETE /v1/collections/players/indexes/job map[]",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("requests:\n%s", strings.Join(got, "\n"))
+	}
+	if !strings.Contains(out.String(), "key:owner                sql key  owner") {
+		t.Fatalf("output:\n%s", out.String())
 	}
 }
